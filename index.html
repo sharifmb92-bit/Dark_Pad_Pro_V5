@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+    <title>Dark Pad Pro V5 - Ultimate</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+
+    <style>
+        [x-cloak] { display: none !important; }
+        body { background-color: #050a0f; color: #e2e8f0; font-family: system-ui, sans-serif; overflow: hidden; }
+        .bg-pure-black { background-color: #000000 !important; }
+        .bg-dark-gray { background-color: #1c2833 !important; } /* Tu Gris Especial */
+        .note-card { position: relative; border-radius: 1.5rem; height: 160px; transition: all 0.2s; border: 1px solid rgba(255,255,255,0.05); }
+        .is-pinned { border: 2px solid #f97316 !important; }
+        .quick-info-btn { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.3); border-radius: 50%; padding: 4px; z-index: 10; }
+        
+        /* Calendario Mini */
+        .cal-day { aspect-ratio: 1/1; display: flex; align-items: center; justify-content: center; font-size: 10px; border-radius: 50%; cursor: pointer; }
+        .cal-today { border: 1px solid #38bdf8; color: #38bdf8; font-weight: bold; }
+        .cal-has-note { background: rgba(28, 40, 51, 0.6); } /* Uso de tu gris en el calendario */
+    </style>
+</head>
+<body x-data="notesApp()" x-init="init()" :class="config.pureBlack ? 'bg-pure-black' : ''">
+
+    <header class="p-6 pb-2 border-b border-white/5 sticky top-0 z-50 bg-inherit">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h1 class="text-xl font-black text-orange-500 italic uppercase">Dark Pad</h1>
+                <p class="text-[9px] font-black text-sky-500" x-text="config.folderMode ? 'VISTA CALENDARIO' : 'REGISTROS PRO'"></p>
+            </div>
+            <button @click="showSettings = true" class="p-2 bg-white/5 rounded-full"><span class="material-symbols-outlined text-sky-400">settings</span></button>
+        </div>
+        
+        <div class="relative mb-2">
+            <span class="material-symbols-outlined absolute left-3 top-2 text-sm opacity-40">search</span>
+            <input x-model="search" type="text" placeholder="Buscar en mis notas..." 
+                   class="w-full bg-white/5 border border-white/10 rounded-xl py-2 pl-10 pr-4 text-xs focus:border-sky-500 outline-none">
+        </div>
+    </header>
+
+    <section class="px-6 py-2 bg-white/5 overflow-x-auto whitespace-nowrap hide-scrollbar border-b border-white/5">
+        <div class="flex gap-4">
+            <template x-for="day in last7Days" :key="day.date">
+                <div @click="filterByDate(day.date)" 
+                     class="flex flex-col items-center p-2 rounded-xl transition-all"
+                     :class="selectedDate === day.date ? 'bg-sky-500/20 border border-sky-500/50' : ''">
+                    <span class="text-[9px] uppercase opacity-40" x-text="day.name"></span>
+                    <span class="text-sm font-black" x-text="day.num"></span>
+                    <div x-show="day.hasNote" class="w-1 h-1 bg-orange-500 rounded-full mt-1"></div>
+                </div>
+            </template>
+        </div>
+    </section>
+
+    <main class="p-4 grid grid-cols-2 gap-4 h-[calc(100vh-220px)] overflow-y-auto pb-32">
+        <template x-for="nota in notasFiltradas" :key="nota.id">
+            <div class="note-card p-5 flex flex-col justify-between active:scale-95" 
+                 :class="[nota.estilo, nota.pinned ? 'is-pinned' : '']"
+                 @click="abrirNota(nota)">
+                
+                <button @click.stop="consultarRapido(nota)" class="quick-info-btn active:scale-125">
+                    <span class="material-symbols-outlined text-white text-sm">info</span>
+                </button>
+
+                <p class="font-bold line-clamp-4 text-white/90 leading-tight" 
+                   :style="{ fontSize: config.fontSize + 'px' }" x-text="nota.texto"></p>
+                
+                <div class="flex justify-between items-center opacity-40 text-[9px] font-black">
+                    <span x-text="nota.fecha"></span>
+                    <span x-show="nota.reminder" class="material-symbols-outlined text-[10px] text-red-400">notifications_active</span>
+                </div>
+            </div>
+        </template>
+    </main>
+
+    <div class="fixed bottom-8 right-6">
+        <button @click="nuevaNota()" class="w-16 h-16 bg-orange-600 rounded-2xl flex items-center justify-center shadow-2xl shadow-orange-900/50 active:scale-90">
+            <span class="material-symbols-outlined text-black font-black text-4xl">add</span>
+        </button>
+    </div>
+
+    <div x-show="notaExpandida" x-transition x-cloak class="fixed inset-0 bg-black/95 z-[200] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="w-full max-w-lg rounded-[2.5rem] overflow-hidden flex flex-col" :class="notaExpandida?.estilo">
+            <div class="p-6 flex justify-between items-center border-b border-white/10">
+                <button @click="notaExpandida.reminder = !notaExpandida.reminder" :class="notaExpandida?.reminder ? 'text-red-400' : 'text-white/40'">
+                    <span class="material-symbols-outlined">notifications</span>
+                </button>
+                <button @click="cerrarNota()" class="w-10 h-10 bg-black/20 rounded-full flex items-center justify-center"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <textarea x-model="notaExpandida.texto" id="editor" class="w-full h-80 bg-transparent p-8 outline-none text-white font-medium resize-none"></textarea>
+            <div class="p-4 bg-black/20 text-center">
+                <button @click="borrarNota()" class="text-[10px] uppercase font-black opacity-40">Eliminar definitivamente</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function notesApp() {
+            return {
+                notas: [], notaExpandida: null, search: '', selectedDate: null,
+                config: { fontSize: 16, pureBlack: false },
+                estilos: ['bg-dark-gray', 'bg-dark-orange', 'bg-dark-blue', 'bg-dark-purple'],
+
+                init() {
+                    this.notas = JSON.parse(localStorage.getItem('darkpad_pro_v5') || '[]');
+                    // Auto-guardado al salir o cambiar de pestaña
+                    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'hidden') this.guardar(); });
+                },
+
+                get notasFiltradas() {
+                    return this.notas.filter(n => {
+                        const matchesSearch = n.texto.toLowerCase().includes(this.search.toLowerCase());
+                        const matchesDate = !this.selectedDate || n.fecha.includes(this.selectedDate);
+                        return matchesSearch && matchesDate;
+                    }).sort((a,b) => b.pinned - a.pinned || b.id - a.id);
+                },
+
+                get last7Days() {
+                    const days = [];
+                    for(let i=0; i<7; i++) {
+                        const d = new Date(); d.setDate(d.getDate() - i);
+                        const dateStr = d.toLocaleDateString([], {day:'2-digit', month:'2-digit'});
+                        days.push({
+                            date: dateStr,
+                            num: d.getDate(),
+                            name: d.toLocaleDateString([], {weekday:'short'}),
+                            hasNote: this.notas.some(n => n.fecha.includes(dateStr))
+                        });
+                    }
+                    return days;
+                },
+
+                filterByDate(date) {
+                    this.selectedDate = (this.selectedDate === date) ? null : date;
+                },
+
+                consultarRapido(nota) {
+                    // Quick View Profesional: Usamos una notificación o un alert estilizado
+                    alert(`VISTA RÁPIDA (${nota.fecha}):\n\n${nota.texto}`);
+                },
+
+                nuevaNota() {
+                    const ahora = new Date();
+                    const n = { 
+                        id: Date.now(), 
+                        texto: '', 
+                        fecha: ahora.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + ' ' + ahora.toLocaleDateString([], {day:'2-digit', month:'2-digit'}), 
+                        estilo: this.estilos[0], 
+                        pinned: false, 
+                        reminder: false 
+                    };
+                    this.notas.unshift(n);
+                    this.abrirNota(n);
+                },
+
+                abrirNota(n) { 
+                    this.notaExpandida = n;
+                    setTimeout(() => document.getElementById('editor').focus(), 300);
+                },
+
+                cerrarNota() { this.guardar(); this.notaExpandida = null; },
+                guardar() { localStorage.setItem('darkpad_pro_v5', JSON.stringify(this.notas)); },
+                borrarNota() { if(confirm("¿Borrar?")) { this.notas = this.notas.filter(n => n.id !== this.notaExpandida.id); this.cerrarNota(); } }
+            }
+        }
+    </script>
+</body>
+</html>
